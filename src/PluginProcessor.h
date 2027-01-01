@@ -55,7 +55,7 @@ public:
     bool canUndoEdit() const;
     EditResult undoLastEdit();
     // Pattern snapshots exclude play, hostSync, master and editor navigation.
-    // They and the clipboard/undo are session-local, outside TAKTII_STATE_1.
+    // They and the clipboard/undo are session-local, outside persisted DAW state.
     void temporarySavePattern();
     void temporaryReloadPattern();
     void loadDemoPattern();
