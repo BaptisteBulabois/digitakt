@@ -14,7 +14,8 @@ constexpr int maxSampleFrames = 10'000'000;
 // Older builds ignore any other signature. Additive format changes must keep it
 // and increment taktStateVersion instead.
 constexpr const char* stateSignature = "TAKTII_STATE_1";
-// Written by one intermediate build with identical content.
+// Written, with taktStateVersion = 2, by one intermediate build that added no
+// fields. That value is reserved: the next format addition must use 3.
 constexpr const char* intermediateStateSignature = "TAKTII_STATE_2";
 constexpr int currentStateVersion = 1;
 

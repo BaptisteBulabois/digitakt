@@ -165,7 +165,9 @@ d'un projet avec plusieurs patterns et samples partagés.
   silencieusement tout autre en-tête. Les ajouts de données incrémentent la
   propriété `taktStateVersion` (absente = 1) ; un ancien binaire les ignore,
   et le séquenceur qu'il réenregistre perd ses nouveaux champs. `TAKTII_STATE_2`,
-  écrit par un build intermédiaire, reste lu.
+  écrit par un build intermédiaire, reste lu. Ce build enregistrait aussi
+  `taktStateVersion = 2` sans nouveau champ : cette valeur est réservée et le
+  premier ajout utilisera 3.
 - Sémantique héritée de `swing` (0 à 0,75) : un pas sur deux est retardé de
   `swing / 2` pas, soit un ratio de `50 + 25 × swing` % (50 à 68,75 %). Ce
   n'est pas la plage 50–80 % du manuel.
