@@ -154,19 +154,15 @@ d'un projet avec plusieurs patterns et samples partagés.
 
 ## Compatibilité et critères de livraison
 
-- Préserver identifiant VST3 et identifiants des paramètres publiés. Les huit
-  encodeurs sont une présentation des paramètres de la piste courante, pas
-  huit nouveaux paramètres remplaçant toute l'automation existante.
-- Versionner le format d'état et lire `TAKTII_STATE_1`. Les anciens projets,
-  samples, locks et réglages doivent rester récupérables. Toute modification
-  de la sémantique d'un paramètre, notamment swing ou end/LEN, exige une
-  stratégie explicite de migration et de compatibilité d'automation.
-- Conserver l'en-tête écrit `TAKTII_STATE_1` : les anciens binaires ignorent
-  silencieusement tout autre en-tête. Les ajouts de données incrémentent la
-  propriété `taktStateVersion` (absente = 1) ; un ancien binaire les ignore,
-  et le séquenceur qu'il réenregistre perd ses nouveaux champs. `TAKTII_STATE_2`,
-  écrit par un build intermédiaire, reste lu. Ce build enregistrait aussi
-  `taktStateVersion = 2` sans nouveau champ : cette valeur est réservée et le
+- Préserver l'identifiant VST3. Les huit encodeurs sont une présentation des
+  paramètres de la piste courante, pas huit nouveaux paramètres d'automation.
+- Jusqu'à la version 1.0, la rétrocompatibilité des paramètres et du format
+  d'état n'est pas exigée : avertir l'utilisateur avant de la rompre. À partir
+  de la 1.0, les projets, samples, locks et réglages devront rester
+  récupérables.
+- Format actuel : en-tête `TAKTII_STATE_1` (`TAKTII_STATE_2`, écrit par un
+  build intermédiaire, est aussi lu). La propriété `taktStateVersion` (absente
+  = 1) numérote les ajouts ; la valeur 2 est déjà utilisée par ce build, le
   premier ajout utilisera 3.
 - Sémantique héritée de `swing` (0 à 0,75) : un pas sur deux est retardé de
   `swing / 2` pas, soit un ratio de `50 + 25 × swing` % (50 à 68,75 %). Ce

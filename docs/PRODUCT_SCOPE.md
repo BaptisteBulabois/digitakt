@@ -45,9 +45,10 @@ Le commit publié `751ebcb` représente la première version. L'utilisateur a
 validé son installation comme VST3 dans Ableton Live, sans encore confirmer
 tous les comportements musicaux.
 
-Les améliorations doivent préserver l'identité du plugin, les identifiants
-des paramètres existants et le rappel des états sauvegardés. Toute extension
-de l'état doit prévoir la lecture des projets de cette première version.
+Jusqu'à la version 1.0, la rétrocompatibilité n'est pas exigée : paramètres et
+format d'état peuvent changer sans migration, après en avoir averti
+l'utilisateur. L'identité VST3 reste stable. À partir de la 1.0, le rappel des
+projets Live existants devra être préservé.
 
 ## Références reçues et cible
 
