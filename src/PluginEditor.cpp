@@ -358,7 +358,7 @@ TaktAudioProcessorEditor::TaktAudioProcessorEditor(TaktAudioProcessor& p)
     runButton.setButtonText("PLAY"); gridButton.setButtonText("REC"); noButton.setButtonText("NO");
     globalButtonAttachments.emplace_back(std::make_unique<ButtonAttachment>(processor.parameters, "hostSync", hostButton));
 
-    const std::array<const char*, 3> transportNames{{"TEMPO", "SWING*", "MASTER"}};
+    const std::array<const char*, 3> transportNames{{"TEMPO", "SWING", "MASTER"}};
     const std::array<const char*, 3> transportIDs{{"tempo", "swing", "master"}};
     for (std::size_t i = 0; i < transportDials.size(); ++i)
     {
@@ -369,7 +369,8 @@ TaktAudioProcessorEditor::TaktAudioProcessorEditor(TaktAudioProcessor& p)
         formatSlider(transportDials[i]->slider, i == 0 ? ValueFormat::Number : ValueFormat::Percent);
     }
     transportDials[0]->slider.setTooltip("Internal BPM. When a valid host clock is available, the host tempo takes priority.");
-    transportDials[1]->slider.setTooltip("Legacy swing amount, 0-75%. This is not the Digitakt ratio of 50-80%; existing automation remains unchanged.");
+    numberDisplay(transportDials[1]->slider, 0, "%"); // Already a percentage, unlike the 0-1 levels.
+    transportDials[1]->slider.setTooltip("Swing ratio: 50% is straight, up to 80%. Delays every second 16th note within its pair.");
     trackLevel->slider.setComponentID("track-level"); trackLevel->slider.addKeyListener(this);
     trackLevel->slider.setTooltip("Track LEVEL preserved from version 0.1. This is distinct from the hardware SRC LEV and AMP VOL controls.");
     panel->addAndMakeVisible(*trackLevel);

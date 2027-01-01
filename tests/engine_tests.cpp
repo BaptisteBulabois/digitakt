@@ -210,10 +210,14 @@ void testSequencerTimingAndLength()
     const std::vector<int> expected{0,6000,12000,18000,24000,30000,36000,42000};
     require(onsets(audio.left) == expected, "16th-note events are sample accurate across host blocks");
     require(engine.getCurrentStep(0) == 7, "playhead reports the last rendered step");
-    engine.reset(); engine.setSwing(0.6f);
-    audio = sequenceAudio(engine, 18000, 271, false);
-    require(onsets(audio.left) == std::vector<int>({0,7801,12000}), "swing delays odd steps without moving even steps");
-    engine.reset(); engine.setSwing(0); engine.setTrackLength(0, 128); engine.setStep(0,127,s);
+    for (const auto& [swing, odd] : { std::pair{50, 6000}, std::pair{66, 7920}, std::pair{80, 9600} })
+    {
+        engine.reset(); engine.setSwing(static_cast<float>(swing));
+        audio = sequenceAudio(engine, 24000, 271, false);
+        require(onsets(audio.left) == std::vector<int>({0, odd, 12000, 12000 + odd}),
+                "swing " + std::to_string(swing) + "% delays odd steps without moving even steps");
+    }
+    engine.reset(); engine.setSwing(50); engine.setTrackLength(0, 128); engine.setStep(0,127,s);
     Audio finalStep(64);
     Transport t; t.playing = true; t.hostPosition = true; t.ppq = 127 * 0.25;
     engine.process(finalStep.left.data(), finalStep.right.data(),64,t);
@@ -247,6 +251,47 @@ void testConditionsProbabilityAndRetrigs()
     require(onsets(audio.left) == std::vector<int>({4800,10800}), "negative microtiming plays subsequent hits early");
 }
 
+void testExtremeSwingScheduling()
+{
+    // 80% swing, opposing microtiming and 8 retrigs push hits up to 1.89 steps
+    // past their grid position. Block size 1 makes every sample a boundary.
+    const float microtiming[] = { 0.49f, -0.49f, -0.49f, 0.49f };
+    std::vector<int> expected;
+    for (int index = 0; index < 16; ++index)
+    {
+        const bool odd = (index & 1) != 0;
+        const double start = std::min((odd ? 0.6 : 0.0) + microtiming[index % 4], 0.99) * 6000.0 + index * 6000.0;
+        for (int repeat = 0; repeat < 8; ++repeat)
+        {
+            const double at = start + (odd ? 0.4 : 1.6) * 6000.0 * repeat / 8.0;
+            if (at < 96000) expected.push_back(static_cast<int>(std::lround(at)));
+        }
+    }
+    std::sort(expected.begin(), expected.end());
+    for (const bool host : { true, false })
+        for (const int block : { 1, 60, 4096 })
+        {
+            Engine engine;
+            initialise(engine, constant(8), block);
+            engine.setTrackLength(0, 4);
+            engine.setSwing(80);
+            for (int i = 0; i < 4; ++i)
+            {
+                Step s; s.enabled = true; s.retrigs = 8; s.microtiming = microtiming[i];
+                engine.setStep(0, i, s);
+            }
+            const auto audio = sequenceAudio(engine, 96000, block, host);
+            const auto actual = onsets(audio.left);
+            require(actual.size() == expected.size(), "extreme swing neither drops nor duplicates hits");
+            // A near-duplicate would restart the voice and lengthen a run.
+            const auto audible = std::count_if(audio.left.begin(), audio.left.end(),
+                                               [](float value) { return std::abs(value) > 1.0e-5f; });
+            require(audible <= static_cast<std::ptrdiff_t>(expected.size() * 8), "extreme swing hits are not restarted");
+            for (std::size_t i = 0; i < actual.size(); ++i)
+                require(std::abs(actual[i] - expected[i]) <= 1, "extreme swing hits stay on time");
+        }
+}
+
 void testBlockInvariance()
 {
     Engine a, b, c;
@@ -254,7 +299,7 @@ void testBlockInvariance()
     {
         initialise(*engine,constant(101),128);
         engine->setTrackLength(0,7);
-        engine->setSwing(0.43f);
+        engine->setSwing(71);
         for (int step=0; step<7; ++step)
         {
             Step s; s.enabled = true; s.probability = 0.73f; s.velocity = 0.4f + step * 0.08f;
@@ -458,6 +503,7 @@ int main()
         {"sample-accurate sequencer and track length",testSequencerTimingAndLength},
         {"probability, conditions, retrigs and microtiming",testConditionsProbabilityAndRetrigs},
         {"host/internal clock block invariance",testBlockInvariance},
+        {"80% swing with microtiming, retrigs and block boundaries",testExtremeSwingScheduling},
         {"pitch and per-step parameter locks",testPitchAndParameterLocks},
         {"active voice automation and lock preservation",testActiveVoiceAutomation},
         {"sample trim, reverse and loop",testTrimmingReverseAndLoop},

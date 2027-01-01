@@ -143,7 +143,7 @@ void Engine::setFx(const FxParams& value)
     fx_.reverbMix = limit(value.reverbMix, 0.0f, 1.0f);
 }
 
-void Engine::setSwing(float swing) { swing_ = limit(swing, 0.0f, 0.75f); }
+void Engine::setSwing(float percent) { swing_ = limit(percent, 50.0f, 80.0f); }
 
 int Engine::getCurrentStep(int track) const
 {
@@ -152,7 +152,9 @@ int Engine::getCurrentStep(int track) const
 
 double Engine::stepTime(std::int64_t index) const
 {
-    return static_cast<double>(index) * stepBeats + ((index & 1) ? swing_ * stepBeats * 0.5 : 0.0);
+    // The odd 16th starts at ratio r of its two-step pair, (2r - 1) steps late.
+    const double delay = (index & 1) ? (swing_ - 50.0) / 50.0 : 0.0;
+    return (static_cast<double>(index) + delay) * stepBeats;
 }
 
 int Engine::schedule(double ppq, double beatsPerSample, int samples)
@@ -170,7 +172,10 @@ int Engine::schedule(double ppq, double beatsPerSample, int samples)
             const auto cycle = index / lengths_[track];
             if (cycle % step.conditionEvery != step.conditionOffset) continue;
             if (random01(static_cast<std::uint64_t>(index) * 37 + track * 7919) >= step.probability) continue;
-            const double start = stepTime(index) + step.microtiming * stepBeats;
+            // Stay ahead of the next grid position: a later hit on the last step
+            // would fall past a host loop end and never play.
+            const double start = std::min(stepTime(index) + step.microtiming * stepBeats,
+                                          (index + 0.99) * stepBeats);
             const double duration = stepTime(index + 1) - stepTime(index);
             for (int repeat = 0; repeat < step.retrigs; ++repeat)
             {

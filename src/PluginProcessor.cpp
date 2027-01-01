@@ -102,7 +102,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout TaktAudioProcessor::createPa
     addBool("play", "Run", false);
     addBool("hostSync", "Follow host", true);
     addFloat("tempo", "Tempo", 30, 300, 120);
-    addFloat("swing", "Swing", 0, 0.75f, 0);
+    layout.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID{"swing", 1}, "Swing",
+                50, 80, 50, juce::AudioParameterIntAttributes().withLabel("%")));
     addFloat("master", "Master", 0, 1, 0.75f);
     addFloat("delayMix", "Delay return", 0, 1, 0.3f);
     addFloat("feedback", "Delay feedback", 0, 0.9f, 0.35f);

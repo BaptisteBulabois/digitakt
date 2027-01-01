@@ -357,7 +357,8 @@ void testState(const juce::File& mono, const juce::File& stereo)
     TaktAudioProcessor source, restored;
     configureDry(source);
     source.setParameter("tempo", 143.0f);
-    source.setParameter("swing", 0.25f);
+    check(source.parameterValue("swing") == 50, "Swing does not default to straight");
+    source.setParameter("swing", 66.0f);
     for (int track = 0; track < takt::numTracks; ++track)
     {
         juce::String error;
@@ -417,6 +418,12 @@ void testState(const juce::File& mono, const juce::File& stereo)
     TaktAudioProcessor restoredIntermediate;
     restoredIntermediate.setStateInformation(intermediate.getData(), static_cast<int>(intermediate.getSize()));
     check(stateOf(restoredIntermediate) == state, "A TAKTII_STATE_2 project was not fully restored");
+
+    auto oldSwing = readStateTree(state);
+    oldSwing.getChildWithProperty("id", "swing").setProperty("value", 0.75f, nullptr);
+    const auto oldSwingState = writeStateTree(oldSwing);
+    restoredIntermediate.setStateInformation(oldSwingState.getData(), static_cast<int>(oldSwingState.getSize()));
+    check(restoredIntermediate.parameterValue("swing") == 50, "An old 0-0.75 swing value did not load as straight");
 
     const auto previous = stateOf(restored);
     const char wrongHeader[] = "invalid-state";
@@ -757,7 +764,7 @@ void testTemporaryPattern(const juce::File& mono, const juce::File& stereo)
         processor.setStep(track, 127, musicalStep(track + 3));
     }
     processor.setParameter("tempo", 143.0f);
-    processor.setParameter("swing", 0.375f);
+    processor.setParameter("swing", 72.0f);
     processor.setParameter("feedback", 0.71f);
     processor.setParameter(TaktAudioProcessor::trackParameterID(3, "pitch"), 7.0f);
     processor.setTrackLength(3, 128);
@@ -784,7 +791,7 @@ void testTemporaryPattern(const juce::File& mono, const juce::File& stereo)
         processor.clearTrack(track);
     }
     processor.setParameter("tempo", 207.0f);
-    processor.setParameter("swing", 0.0f);
+    processor.setParameter("swing", 50.0f);
     processor.setParameter("feedback", 0.1f);
     processor.setParameter(TaktAudioProcessor::trackParameterID(3, "pitch"), -12.0f);
     processor.setTrackLength(3, 7);
@@ -906,7 +913,7 @@ void testHostTransport(const juce::File& mono)
     {
         configureDry(*candidate);
         candidate->setParameter("hostSync", 1.0f);
-        candidate->setParameter("swing", 0.375f);
+        candidate->setParameter("swing", 80.0f);
         candidate->prepareToPlay(testRate, testBlock);
     }
     reference.setPlayHead(&referenceHost);
@@ -1321,9 +1328,13 @@ void checkLegacySamplesAndPattern(TaktAudioProcessor& current, const juce::Value
     }
     for (auto parameter : legacy)
         if (parameter.hasType("PARAM"))
-            check(std::abs(current.parameterValue(parameter["id"].toString())
-                               - static_cast<float>(parameter["value"])) < 1.0e-4f,
+        {
+            const auto id = parameter["id"].toString();
+            // Swing changed range before 1.0: old 0-0.75 values load as straight.
+            const float saved = id == "swing" ? 50.0f : static_cast<float>(parameter["value"]);
+            check(std::abs(current.parameterValue(id) - saved) < 1.0e-4f,
                   "A genuine legacy automation parameter changed after recall");
+        }
 }
 
 void testLegacyVst3(const juce::File& bundle)

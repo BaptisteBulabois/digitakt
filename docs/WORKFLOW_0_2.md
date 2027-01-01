@@ -39,8 +39,8 @@ Les huit pages de séquenceur affichent chacune 16 pas. La sélection de page
 concerne l'affichage et l'édition ; la longueur du pattern détermine quels pas
 sont joués.
 
-**VST TOOLS** ouvre les réglages de tempo interne, swing, longueur, portée du
-presse-papiers et les commandes complémentaires. **STEP TOOLS** expose les
+**VST TOOLS** ouvre les réglages de tempo interne, swing (50 % droit à 80 %),
+longueur, portée du presse-papiers et les commandes complémentaires. **STEP TOOLS** expose les
 anciens locks pitch/cutoff, conditions de cycle, nombre de répétitions et
 microtiming. **SEND FX** expose les effets globaux disponibles. Ces outils
 préservent le fonctionnement du premier VST et ne remplacent pas les fonctions

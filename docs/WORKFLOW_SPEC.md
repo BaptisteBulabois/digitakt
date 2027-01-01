@@ -97,8 +97,8 @@ Remplacer les simplifications actuelles par des définitions documentées :
   §10.7.3, p.48 ; §10.8.4, p.49 ; §11.2, p.53).
 - Retrig avec RTRG/RATE/LEN/VFAD, plutôt qu'un nombre de répétitions réparties
   dans un seul pas (§11.3, p.54).
-- Swing exprimé en ratio : 50 % neutre jusqu'à 80 % ; le contrôle actuel 0–75 %
-  n'a pas cette sémantique (§7.3.1, p.23).
+- Swing exprimé en ratio : 50 % neutre jusqu'à 80 % (§7.3.1, p.23), déjà en
+  place comme réglage unique de l'instance ; il reste à le rattacher au pattern.
 - Longueur PER PATTERN/PER TRACK, vitesses, CHANGE/RESET et copie de pages
   lors de l'allongement (§10.7, p.45–47).
 
@@ -164,9 +164,12 @@ d'un projet avec plusieurs patterns et samples partagés.
   build intermédiaire, est aussi lu). La propriété `taktStateVersion` (absente
   = 1) numérote les ajouts ; la valeur 2 est déjà utilisée par ce build, le
   premier ajout utilisera 3.
-- Sémantique héritée de `swing` (0 à 0,75) : un pas sur deux est retardé de
-  `swing / 2` pas, soit un ratio de `50 + 25 × swing` % (50 à 68,75 %). Ce
-  n'est pas la plage 50–80 % du manuel.
+- Swing : ratio entier de 50 % (droit, par défaut) à 80 % (§7.3.1, p.22–23).
+  Une double croche impaire commence à ce ratio de sa paire, soit `(2r − 1)` pas
+  de retard (0,6 pas à 80 %), le retard total avec microtiming restant sous un
+  pas. L'identifiant `swing` est conservé, mais sa plage
+  a changé avant la 1.0 : les anciennes valeurs 0–0,75 sont relues à 50 %, et
+  les courbes d'automation existantes prennent un autre sens.
 - Sémantique héritée de `retrigs` (1 à 8) : nombre total de déclenchements, à
   vélocité égale, répartis régulièrement sur la durée du pas, swing compris.
   Ce n'est pas le couple vitesse/durée de retrig du matériel.
