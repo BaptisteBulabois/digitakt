@@ -11,8 +11,13 @@ constexpr const char* trackNames[] = { "gain", "pan", "pitch", "cutoff", "resona
 constexpr const char* globalNames[] = { "play", "hostSync", "tempo", "swing", "master",
     "delayMix", "feedback", "delayBeats", "reverbMix" };
 constexpr int maxSampleFrames = 10'000'000;
-constexpr const char* stateSignaturePrefix = "TAKTII_STATE_";
-constexpr int currentStateVersion = 2;
+// Older builds ignore any other signature. Additive format changes must keep it
+// and increment taktStateVersion instead.
+constexpr const char* stateSignature = "TAKTII_STATE_1";
+// Written, with taktStateVersion = 2, by one intermediate build that added no
+// fields. That value is reserved: the next format addition must use 3.
+constexpr const char* intermediateStateSignature = "TAKTII_STATE_2";
+constexpr int currentStateVersion = 1;
 
 float safeRange(float value, float low, float high)
 {
@@ -72,14 +77,6 @@ std::shared_ptr<const takt::Sample> decodeSample(const juce::MemoryBlock& block,
         }
     return sample;
 }
-
-int parseStateVersion(const juce::String& signature)
-{
-    if (!signature.startsWith(stateSignaturePrefix)) return 0;
-    const auto suffix = signature.fromFirstOccurrenceOf(stateSignaturePrefix, false, false);
-    if (!suffix.containsOnly("0123456789")) return 0;
-    return suffix.getIntValue();
-}
 }
 
 juce::String TaktAudioProcessor::trackParameterID(int track, const juce::String& name)
@@ -105,7 +102,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout TaktAudioProcessor::createPa
     addBool("play", "Run", false);
     addBool("hostSync", "Follow host", true);
     addFloat("tempo", "Tempo", 30, 300, 120);
-    addFloat("swing", "Swing", 0, 0.75f, 0);
+    layout.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID{"swing", 1}, "Swing",
+                50, 80, 50, juce::AudioParameterIntAttributes().withLabel("%")));
     addFloat("master", "Master", 0, 1, 0.75f);
     addFloat("delayMix", "Delay return", 0, 1, 0.3f);
     addFloat("feedback", "Delay feedback", 0, 0.9f, 0.35f);
@@ -733,7 +731,7 @@ void TaktAudioProcessor::getStateInformation(juce::MemoryBlock& destination)
     state.setProperty("taktStateVersion", currentStateVersion, nullptr);
     destination.reset();
     juce::MemoryOutputStream stream(destination, false);
-    stream.writeString(juce::String(stateSignaturePrefix) + juce::String(currentStateVersion));
+    stream.writeString(stateSignature);
     state.writeToStream(stream);
 }
 
@@ -743,8 +741,7 @@ void TaktAudioProcessor::setStateInformation(const void* data, int size)
     releaseUnusedSamples();
     juce::MemoryInputStream input(data, static_cast<size_t>(size), false);
     const auto signature = input.readString();
-    const int stateVersion = parseStateVersion(signature);
-    if (stateVersion <= 0 || stateVersion > currentStateVersion) return;
+    if (signature != stateSignature && signature != intermediateStateSignature) return;
     auto state = juce::ValueTree::readFromStream(input);
     if (!state.isValid() || state.getType() != parameters.state.getType()) return;
     for (auto child : state)

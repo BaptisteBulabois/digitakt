@@ -17,8 +17,6 @@ namespace
 {
 constexpr double testRate = 48000.0;
 constexpr int testBlock = 512;
-constexpr const char* stateSignaturePrefix = "TAKTII_STATE_";
-constexpr int currentStateVersion = 2;
 
 void check(bool condition, const std::string& message)
 {
@@ -323,38 +321,20 @@ juce::MemoryBlock stateOf(TaktAudioProcessor& processor)
     return state;
 }
 
-int parseStateVersion(const juce::String& signature)
-{
-    if (!signature.startsWith(stateSignaturePrefix)) return 0;
-    const auto suffix = signature.fromFirstOccurrenceOf(stateSignaturePrefix, false, false);
-    if (!suffix.containsOnly("0123456789")) return 0;
-    return suffix.getIntValue();
-}
-
-int stateVersionOf(const juce::MemoryBlock& state)
-{
-    juce::MemoryInputStream stream(state, false);
-    return parseStateVersion(stream.readString());
-}
-
 juce::ValueTree readStateTree(const juce::MemoryBlock& state)
 {
     juce::MemoryInputStream stream(state, false);
-    const auto signature = stream.readString();
-    const int version = parseStateVersion(signature);
-    check(version >= 1 && version <= currentStateVersion,
-          "Unexpected state signature: " + signature.toStdString());
+    check(stream.readString() == "TAKTII_STATE_1", "Unexpected state signature");
     auto tree = juce::ValueTree::readFromStream(stream);
     check(tree.isValid(), "Cannot decode test state tree");
     return tree;
 }
 
-juce::MemoryBlock writeStateTree(const juce::ValueTree& tree, int version = 1)
+juce::MemoryBlock writeStateTree(const juce::ValueTree& tree, const char* signature = "TAKTII_STATE_1")
 {
-    check(version >= 1 && version <= currentStateVersion, "Unsupported test state version");
     juce::MemoryBlock state;
     juce::MemoryOutputStream stream(state, false);
-    stream.writeString(juce::String(stateSignaturePrefix) + juce::String(version));
+    stream.writeString(signature);
     tree.writeToStream(stream);
     return state;
 }
@@ -377,7 +357,8 @@ void testState(const juce::File& mono, const juce::File& stereo)
     TaktAudioProcessor source, restored;
     configureDry(source);
     source.setParameter("tempo", 143.0f);
-    source.setParameter("swing", 0.25f);
+    check(source.parameterValue("swing") == 50, "Swing does not default to straight");
+    source.setParameter("swing", 66.0f);
     for (int track = 0; track < takt::numTracks; ++track)
     {
         juce::String error;
@@ -403,8 +384,6 @@ void testState(const juce::File& mono, const juce::File& stereo)
         }
     }
     const auto state = stateOf(source);
-    check(stateVersionOf(state) == currentStateVersion,
-          "Current state serialisation did not use the latest versioned signature");
     restored.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
     check(restored.parameterValue("tempo") == source.parameterValue("tempo")
               && restored.parameterValue("swing") == source.parameterValue("swing"),
@@ -435,24 +414,16 @@ void testState(const juce::File& mono, const juce::File& stereo)
     checkEqualAudio(process(restored, testBlock, midi), process(source, testBlock, midi),
                     1.0e-6f, "Recalled embedded samples and controls");
 
-    const auto legacyCompatible = writeStateTree(readStateTree(state), 1);
-    TaktAudioProcessor restoredLegacy;
-    restoredLegacy.setStateInformation(legacyCompatible.getData(),
-                                       static_cast<int>(legacyCompatible.getSize()));
-    check(restoredLegacy.parameterValue("tempo") == source.parameterValue("tempo")
-              && restoredLegacy.getTrackLength(9) == source.getTrackLength(9),
-          "Legacy TAKTII_STATE_1 recall changed a saved musical value");
-    compareSteps(source.getStep(9, 127), restoredLegacy.getStep(9, 127));
-    const auto sourceSample = source.getSample(9);
-    const auto legacySample = restoredLegacy.getSample(9);
-    check(sourceSample && legacySample
-              && sourceSample->left == legacySample->left
-              && sourceSample->right == legacySample->right,
-          "Legacy TAKTII_STATE_1 recall changed an embedded source sample");
-    source.prepareToPlay(testRate, testBlock);
-    restoredLegacy.prepareToPlay(testRate, testBlock);
-    checkEqualAudio(process(restoredLegacy, testBlock, midi), process(source, testBlock, midi),
-                    1.0e-6f, "TAKTII_STATE_1 compatibility render");
+    const auto intermediate = writeStateTree(readStateTree(state), "TAKTII_STATE_2");
+    TaktAudioProcessor restoredIntermediate;
+    restoredIntermediate.setStateInformation(intermediate.getData(), static_cast<int>(intermediate.getSize()));
+    check(stateOf(restoredIntermediate) == state, "A TAKTII_STATE_2 project was not fully restored");
+
+    auto oldSwing = readStateTree(state);
+    oldSwing.getChildWithProperty("id", "swing").setProperty("value", 0.75f, nullptr);
+    const auto oldSwingState = writeStateTree(oldSwing);
+    restoredIntermediate.setStateInformation(oldSwingState.getData(), static_cast<int>(oldSwingState.getSize()));
+    check(restoredIntermediate.parameterValue("swing") == 50, "An old 0-0.75 swing value did not load as straight");
 
     const auto previous = stateOf(restored);
     const char wrongHeader[] = "invalid-state";
@@ -461,14 +432,14 @@ void testState(const juce::File& mono, const juce::File& stereo)
     restored.setStateInformation(state.getData(), static_cast<int>(state.getSize() / 2));
     check(stateOf(restored) == previous, "Truncated state partially changed the instrument");
     juce::MemoryInputStream input(state, false);
-    check(parseStateVersion(input.readString()) >= 1, "Unexpected state signature");
+    check(input.readString() == "TAKTII_STATE_1", "Unexpected state signature");
     auto damagedTree = juce::ValueTree::readFromStream(input);
     juce::MemoryBlock badAudio("broken", 6);
     damagedTree.getChildWithName("SEQUENCER").getChild(0)
         .setProperty("sampleData", juce::var(badAudio), nullptr);
     juce::MemoryBlock damaged;
     juce::MemoryOutputStream stream(damaged, false);
-    stream.writeString(juce::String(stateSignaturePrefix) + juce::String(currentStateVersion));
+    stream.writeString("TAKTII_STATE_1");
     damagedTree.writeToStream(stream);
     restored.setStateInformation(damaged.getData(), static_cast<int>(damaged.getSize()));
     check(stateOf(restored) == previous, "A corrupt embedded sample partially changed the instrument");
@@ -793,7 +764,7 @@ void testTemporaryPattern(const juce::File& mono, const juce::File& stereo)
         processor.setStep(track, 127, musicalStep(track + 3));
     }
     processor.setParameter("tempo", 143.0f);
-    processor.setParameter("swing", 0.375f);
+    processor.setParameter("swing", 72.0f);
     processor.setParameter("feedback", 0.71f);
     processor.setParameter(TaktAudioProcessor::trackParameterID(3, "pitch"), 7.0f);
     processor.setTrackLength(3, 128);
@@ -820,7 +791,7 @@ void testTemporaryPattern(const juce::File& mono, const juce::File& stereo)
         processor.clearTrack(track);
     }
     processor.setParameter("tempo", 207.0f);
-    processor.setParameter("swing", 0.0f);
+    processor.setParameter("swing", 50.0f);
     processor.setParameter("feedback", 0.1f);
     processor.setParameter(TaktAudioProcessor::trackParameterID(3, "pitch"), -12.0f);
     processor.setTrackLength(3, 7);
@@ -942,7 +913,7 @@ void testHostTransport(const juce::File& mono)
     {
         configureDry(*candidate);
         candidate->setParameter("hostSync", 1.0f);
-        candidate->setParameter("swing", 0.375f);
+        candidate->setParameter("swing", 80.0f);
         candidate->prepareToPlay(testRate, testBlock);
     }
     reference.setPlayHead(&referenceHost);
@@ -1357,9 +1328,13 @@ void checkLegacySamplesAndPattern(TaktAudioProcessor& current, const juce::Value
     }
     for (auto parameter : legacy)
         if (parameter.hasType("PARAM"))
-            check(std::abs(current.parameterValue(parameter["id"].toString())
-                               - static_cast<float>(parameter["value"])) < 1.0e-4f,
+        {
+            const auto id = parameter["id"].toString();
+            // Swing changed range before 1.0: old 0-0.75 values load as straight.
+            const float saved = id == "swing" ? 50.0f : static_cast<float>(parameter["value"]);
+            check(std::abs(current.parameterValue(id) - saved) < 1.0e-4f,
                   "A genuine legacy automation parameter changed after recall");
+        }
 }
 
 void testLegacyVst3(const juce::File& bundle)
@@ -1438,6 +1413,18 @@ void testLegacyVst3(const juce::File& bundle)
     const auto migrated = stateOf(current);
     recalled.setStateInformation(migrated.getData(), static_cast<int>(migrated.getSize()));
     checkLegacySamplesAndPattern(recalled, producedTree);
+
+    // Downgrade: a project saved by this build must open in the preserved module.
+    current.setTrackLength(8, 77);
+    stateElement->deleteAllChildElements();
+    stateElement->addTextElement(stateOf(current).toBase64Encoding());
+    juce::AudioProcessor::copyXmlToBinary(*xml, seed);
+    legacy->setStateInformation(seed.getData(), static_cast<int>(seed.getSize()));
+    legacy->getStateInformation(hosted);
+    const auto downgraded = readStateTree(componentState(hosted)).getChildWithName("SEQUENCER").getChild(8);
+    check(static_cast<int>(downgraded["length"]) == 77,
+          "The preserved module rejected a state saved by the current build");
+
     legacy->releaseResources();
     legacy.reset();
     passed("genuine legacy module-produced state preserves 16 source samples, 128 steps, locks, IDs and rendered audio");

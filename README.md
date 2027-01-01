@@ -36,7 +36,7 @@ Avec **HOST SYNC** désactivé, **PLAY** permet la lecture et la pause au tempo 
 | Samples | WAV, AIFF, FLAC ; mono dupliqué en stéréo ; rééchantillonnage linéaire ; 60 s maximum par sample |
 | Lecture | Accordage, début/fin, inversion, boucle, volume, panoramique, mute |
 | Traitement | Enveloppe d'amplitude attack/decay, filtre passe-bas résonant, saturation, réduction de résolution |
-| Séquenceur | 1 à 128 pas par piste, huit pages de 16 pas, swing, microtiming, retriggers |
+| Séquenceur | 1 à 128 pas par piste, huit pages de 16 pas, swing 50–80 % (50 % = droit), microtiming, retriggers |
 | Pas | Vélocité, probabilité déterministe, condition tous les N cycles, locks de hauteur et de fréquence du filtre |
 | Effets | Delay ping-pong synchronisé au tempo et réverbération algorithmique, envois par piste |
 | DAW | VST3 instrument, MIDI, tempo/PPQ/transport du host, paramètres automatisables, rappel de l'état |

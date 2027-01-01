@@ -39,8 +39,9 @@ Si aucune exécution verte n'est encore affichée, utiliser la méthode de compi
    existant : conserver son instance de Takt II pour retrouver ses réglages.
 
 La version 0.2.0 conserve l'identité VST3 et les identifiants des paramètres de
-la première version. Le rappel des anciens projets Live reste pris en charge ;
-les nouvelles pages présentent les mêmes paramètres automatisables.
+la première version. Avant la version 1.0, une mise à jour ultérieure peut
+rompre le rappel des anciens projets Live : gardez une copie de vos projets
+importants avant de remplacer le plugin.
 
 ## Compiler soi-même
 

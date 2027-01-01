@@ -65,7 +65,7 @@ public:
     void setStep(int track, int step, const Step& value);
     void setTrackLength(int track, int length);
     void setFx(const FxParams& params);
-    void setSwing(float swing);
+    void setSwing(float percent); // 50 (straight) to 80
     void process(float* left, float* right, int numSamples, const Transport& transport,
                  const TriggerEvent* events = nullptr, int numEvents = 0);
     int getCurrentStep(int track) const;
@@ -104,7 +104,7 @@ private:
 
     double sampleRate_ = 44100.0, internalPpq_ = 0.0;
     int blockSize_ = 512;
-    float swing_ = 0.0f;
+    float swing_ = 50.0f;
     FxParams fx_;
     std::array<std::shared_ptr<const Sample>, numTracks> samples_{};
     std::array<TrackParams, numTracks> params_{};
