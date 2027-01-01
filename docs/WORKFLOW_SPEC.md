@@ -161,6 +161,17 @@ d'un projet avec plusieurs patterns et samples partagés.
   samples, locks et réglages doivent rester récupérables. Toute modification
   de la sémantique d'un paramètre, notamment swing ou end/LEN, exige une
   stratégie explicite de migration et de compatibilité d'automation.
+- Conserver l'en-tête écrit `TAKTII_STATE_1` : les anciens binaires ignorent
+  silencieusement tout autre en-tête. Les ajouts de données incrémentent la
+  propriété `taktStateVersion` (absente = 1) ; un ancien binaire les ignore,
+  et le séquenceur qu'il réenregistre perd ses nouveaux champs. `TAKTII_STATE_2`,
+  écrit par un build intermédiaire, reste lu.
+- Sémantique héritée de `swing` (0 à 0,75) : un pas sur deux est retardé de
+  `swing / 2` pas, soit un ratio de `50 + 25 × swing` % (50 à 68,75 %). Ce
+  n'est pas la plage 50–80 % du manuel.
+- Sémantique héritée de `retrigs` (1 à 8) : nombre total de déclenchements, à
+  vélocité égale, répartis régulièrement sur la durée du pas, swing compris.
+  Ce n'est pas le couple vitesse/durée de retrig du matériel.
 - Séparer les états d'édition des snapshots consommés par l'audio ; ne pas
   allouer ni charger un fichier sur le thread de rendu pour naviguer dans les
   pages, changer de pattern ou préécouter un sample.
